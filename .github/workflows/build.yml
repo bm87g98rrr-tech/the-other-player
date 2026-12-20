@@ -1,0 +1,54 @@
+name: Build THE OTHER PLAYER
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate Stage 1 files if script present
+        if: hashFiles('stage1_setup.py') != ''
+        run: python3 stage1_setup.py
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle 8.10
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10"
+
+      - name: Build Mod JAR
+        run: gradle build --stacktrace
+
+      - name: Upload Mod JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: THE_OTHER_PLAYER-1.20.1
+          path: build/libs/THE_OTHER_PLAYER-1.20.1.jar
+
+      - name: Commit generated source files to repo
+        continue-on-error: true
+        run: |
+          if [ -f stage1_setup.py ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add build.gradle settings.gradle gradle.properties src
+            if ! git diff --cached --quiet; then
+              git commit -m "Unpack Stage 1 source files"
+              git push
+            fi
+          fi
